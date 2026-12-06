@@ -229,7 +229,7 @@ BT_HDR* l2c_fcr_clone_buf(BT_HDR* p_buf, uint16_t new_offset, uint16_t no_of_byt
    * NOTE: We allocate extra L2CAP_FCS_LEN octets, in case we need to put
    * the FCS (Frame Check Sequence) at the end of the buffer.
    */
-  uint16_t buf_size = no_of_bytes + sizeof(BT_HDR) + new_offset + L2CAP_FCS_LEN;
+  uint32_t buf_size = no_of_bytes + sizeof(BT_HDR) + new_offset + L2CAP_FCS_LEN;
   BT_HDR* p_buf2 = (BT_HDR*)osi_malloc(buf_size);
 
   p_buf2->offset = new_offset;
@@ -1600,7 +1600,14 @@ uint8_t l2c_fcr_chk_chan_modes(tL2C_CCB* p_ccb) {
       p_ccb->p_rcb->ertm_info.preferred_mode == L2CAP_FCR_ERTM_MODE) {
     log::warn("L2CAP - Peer does not support our desired channel types");
     p_ccb->p_rcb->ertm_info.preferred_mode = 0;
-    return false;
+    // TODO: This interop fix is temporary. Need to remove If there is a better
+    // way to handle this
+    if (l2c_should_skip_ertm(p_ccb->p_lcb->remote_bd_addr)) {
+      log::info("candidate device for skip ertm");
+      return true;
+    } else {
+      return false;
+    }
   }
   return true;
 }
@@ -1837,6 +1844,13 @@ uint8_t l2c_fcr_process_peer_cfg_req(tL2C_CCB* p_ccb, tL2CAP_CFG_INFO* p_cfg) {
       } else {
         max_retrans_size = BT_DEFAULT_BUFFER_SIZE - sizeof(BT_HDR) - L2CAP_MIN_OFFSET -
                            L2CAP_SDU_LEN_OFFSET - fcs_len;
+      }
+
+      /* Ensure the MPS is at least the minimum */
+      if (p_cfg->fcr.mps > 0 && p_cfg->fcr.mps < 8) {
+        p_cfg->fcr.mps = 8;
+        p_ccb->out_cfg_fcr_present = true;
+        fcr_ok = L2CAP_PEER_CFG_UNACCEPTABLE;
       }
 
       /* Ensure the MPS is not bigger than the MTU */

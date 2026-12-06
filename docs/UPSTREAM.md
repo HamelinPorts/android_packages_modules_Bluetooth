@@ -6,7 +6,7 @@ contribution process.
 
 ## What's upstream-candidate
 
-The Bluetooth module overlay (this repo, `dual-a2dp` branch).
+The Bluetooth module overlay (this repo, `series/lineage-23.2` branch).
 Specifically:
 
 - All new files in `system/btif/*_dual.{h,cc}` and
@@ -90,6 +90,6 @@ Each CL should have:
 
 ## Design decisions preserved in commit messages
 
-Each tag `v0.*-phase2-wk*` on the `dual-a2dp` branch marks a logical
+Each tag `v0.*-phase2-wk*` marks a logical
 milestone. Cherry-picking them in order gives a clean incremental
 history suitable for a CL series. See `git tag -l 'v0.*'`.
