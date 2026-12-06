@@ -1,40 +1,38 @@
-# Rebasing the `dual-a2dp` branch onto upstream Lineage
+# Keeping the patch series on top of upstream Lineage
 
-The `dual-a2dp` branch is our patch series on top of LineageOS's
-`lineage-23.2` branch of `packages/modules/Bluetooth`. To keep it
-current with upstream fixes, rebase periodically.
+Our dual-A2DP changes are a linear patch series on `series/lineage-23.2`,
+on top of LineageOS's `lineage-23.2` branch of `packages/modules/Bluetooth`.
+`lineage-23.2` is the integration branch that builds pin; it only moves
+forward. The branching rules are in `hamelinports/shared/ci`
+(`docs/branching.md`).
 
 ## Automated (preferred)
 
-A GitHub Actions workflow
-(`.github/workflows/sync-upstream.yml`) runs weekly (Monday 06:00 UTC):
+The shared CI job `upstream-sync` (`hamelinports/shared/ci`,
+`upstream.yaml`, mode `series`) runs on the shared CI's schedule:
 
-1. Fetches `LineageOS/android_packages_modules_Bluetooth@lineage-23.2`.
-2. Attempts `git rebase upstream/lineage-23.2` on `dual-a2dp`.
-3. On clean rebase → force-push-with-lease to `origin/dual-a2dp`.
-4. On conflict → aborts the rebase, opens a GitHub issue with
-   `rebase-conflict` label listing the conflicting files.
-
-The workflow only fires from the fork's **default branch**. Make sure
-`dual-a2dp` is configured as the default branch (Settings → Branches
-→ Default branch) or copy the workflow file into whatever branch IS
-default.
-
-You can also trigger it manually: GitHub repo → Actions → "Sync
-dual-a2dp with upstream LineageOS" → Run workflow.
+1. Updates `upstream/lineage-23.2` to the LineageOS tip.
+2. Rebases `series/lineage-23.2` onto it; on a clean rebase it
+   force-pushes the series with lease.
+3. Advances `lineage-23.2` with `scripts/sync-merge.sh`: a merge commit
+   whose tree is exactly the series tip (parent 1 = previous
+   `lineage-23.2`, parent 2 = series tip).
+4. On a conflict it leaves every branch untouched and opens an issue
+   in `hamelinports/shared/issues`.
 
 ## Manual
 
-When the CI posts a `rebase-conflict` issue, or if you need to rebase
-off-schedule:
+When the CI reports a conflict, or to rebase off-schedule:
 
 ```sh
 cd packages/modules/Bluetooth
-git fetch upstream lineage-23.2   # upstream = LineageOS fork
-git checkout dual-a2dp
-git rebase upstream/lineage-23.2
-# …fix conflicts, git add, git rebase --continue…
-git push --force-with-lease origin dual-a2dp  # or: fork dual-a2dp
+git fetch upstream lineage-23.2   # upstream = LineageOS
+git rebase upstream/lineage-23.2 series/lineage-23.2
+# fix conflicts per patch, git add, git rebase --continue
+git range-diff @{u}...series/lineage-23.2   # attach to the MR/issue
+git push --force-with-lease origin series/lineage-23.2
+sync-merge.sh lineage-23.2 series/lineage-23.2 upstream/lineage-23.2
+git push --no-follow-tags origin lineage-23.2
 ```
 
 ### Files that tend to conflict
@@ -47,9 +45,13 @@ git push --force-with-lease origin dual-a2dp  # or: fork dual-a2dp
    (1 added call at the bottom of storeVolumeForDevice).
 4. `system/btif/src/btif_av.cc` (hook in BTA_AV_START_EVT handler).
 5. `system/stack/avdt/avdt_scb.cc` (hook in the stream-switch branch).
-6. `android/app/AndroidManifest.xml` (`<uses-permission>` additions).
-7. `flags/a2dp.aconfig` (`a2dp_dup_active` flag declaration).
-8. `system/btif/Android.bp` (`srcs:` list addition).
+6. `system/profile/avrcp/device.cc` (hook in HandleVolumeChanged for
+   non-active peers).
+7. `android/app/jni/com_android_bluetooth.h` and
+   `android/app/jni/com_android_bluetooth_btservice_AdapterService.cpp`
+   (dual-audio JNI registration).
+8. `flags/a2dp.aconfig` (`a2dp_dup_active` flag declaration).
+9. `system/btif/Android.bp` (`srcs:` list addition).
 
 For each, keep OUR version and re-add the hook call in its natural
 place in the refactored upstream code. All new files under
