@@ -321,7 +321,7 @@ public final class DualAudioCoordinator {
      * Send an AVRCP absolute-volume command to a specific peer via
      * AvrcpVolumeManager.sendVolumeChanged(BluetoothDevice, int). That
      * method is package-private in com.android.bluetooth.avrcp, so we
-     * reach it reflectively. No-op when the AVRCP target service isn't
+     * reach it through AvrcpTargetService. No-op when the AVRCP target service isn't
      * running (e.g., during adapter-off).
      */
     public void setPeerVolume(BluetoothDevice device, int systemVolume) {
